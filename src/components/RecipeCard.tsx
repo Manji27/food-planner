@@ -4,7 +4,7 @@ import { CUISINE_LABELS } from "@/lib/domain/types";
 import { Card, MetaPill, cn } from "@/components/ui";
 
 /** Émoji d'ambiance : d'abord la texture marquante, sinon la cuisine. */
-function dishEmoji(recipe: Recipe): string {
+export function dishEmoji(recipe: Recipe): string {
   // Textures très reconnaissables d'abord
   if (recipe.texture === "soupe") return "🍲";
   if (recipe.texture === "wrap") return "🌯";

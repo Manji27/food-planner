@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AppShell, PageHeader } from "@/components/AppShell";
-import { Chip, GentleNote, SectionTitle } from "@/components/ui";
+import { AppShell } from "@/components/AppShell";
+import { Button, cn } from "@/components/ui";
 import { RecipeCard } from "@/components/RecipeCard";
+import { SwipeDeck } from "@/components/SwipeDeck";
 import { MealIcon } from "@/components/FoodIcon";
 import {
   IngredientFilter,
@@ -15,69 +16,102 @@ import {
 import { useStore } from "@/lib/store";
 import { useMarie } from "@/lib/marie/MarieProvider";
 import { MARIE_WEEK_BUILT, pick } from "@/lib/marie/messages";
-import { suggestAll } from "@/lib/engine/suggest";
+import { suggestForType } from "@/lib/engine/suggest";
 import { discoverDishes } from "@/lib/engine/dishes";
-import type { Recipe } from "@/lib/domain/types";
 import {
-  MEAL_TYPE_LABELS,
   MEAL_TYPE_ORDER,
   type MealType,
+  type Recipe,
 } from "@/lib/domain/types";
+
+const PLURAL: Record<MealType, string> = {
+  "petit-dejeuner": "petits-déjeuners",
+  dejeuner: "déjeuners",
+  diner: "dîners",
+};
+
+const PER_STEP = 6; // on n'affiche que quelques plats au départ (mobile)
 
 export default function ComposerPage() {
   const router = useRouter();
   const { ready, prefs, feedbacks, buildWeek } = useStore();
   const { say, playUi } = useMarie();
 
+  const types = prefs.repasAPlanifier.length
+    ? prefs.repasAPlanifier
+    : MEAL_TYPE_ORDER;
+
+  const [stepIndex, setStepIndex] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
-  const [filterType, setFilterType] = useState<MealType | "tous">("tous");
   const [filterIngredients, setFilterIngredients] = useState<string[]>([]);
+  const [showFilter, setShowFilter] = useState(false);
+  const [showDiscover, setShowDiscover] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<"swipe" | "grille">("swipe");
 
-  // Liste maître de tous les plats possibles (avant filtres).
-  const allDishes = useMemo(
-    () => suggestAll(prefs, feedbacks),
-    [prefs, feedbacks],
+  const type = types[Math.min(stepIndex, types.length - 1)];
+  const isLast = stepIndex === types.length - 1;
+
+  const poolAll = useMemo(
+    () => suggestForType(type, prefs, feedbacks),
+    [type, prefs, feedbacks],
+  );
+  const available = useMemo(() => ingredientsInDishes(poolAll), [poolAll]);
+  const pool = useMemo(
+    () => poolAll.filter((r) => matchesIngredients(r, filterIngredients)),
+    [poolAll, filterIngredients],
+  );
+  const discover = useMemo(
+    () => discoverDishes(prefs).filter((r) => r.types.includes(type)),
+    [prefs, type],
   );
 
-  // Aliments réellement présents dans les plats → puces de filtre.
-  const availableIngredients = useMemo(
-    () => ingredientsInDishes(allDishes),
-    [allDishes],
-  );
-
-  // Plats affichés = filtre par repas ET par aliments.
-  const recipes = useMemo(() => {
-    return allDishes.filter((r) => {
-      if (filterType !== "tous" && !r.types.includes(filterType)) return false;
-      return matchesIngredients(r, filterIngredients);
-    });
-  }, [allDishes, filterType, filterIngredients]);
-
-  const discover = useMemo(() => {
-    let d = discoverDishes(prefs);
-    if (filterType !== "tous") d = d.filter((r) => r.types.includes(filterType));
-    return d;
-  }, [prefs, filterType]);
+  // Deck à swiper = plats + découvertes (dédupliqués), filtrés par aliment.
+  const deckItems = useMemo(() => {
+    const seen = new Set<string>();
+    return [...pool, ...discover].filter((r) =>
+      seen.has(r.id) ? false : (seen.add(r.id), true),
+    );
+  }, [pool, discover]);
 
   if (!ready) return <AppShell>{null}</AppShell>;
 
+  const visible = expanded ? pool : pool.slice(0, PER_STEP);
+  const selectedThisStep = pool.filter((r) => selected.includes(r.id)).length;
+
   const toggle = (id: string) => {
     playUi("choice");
-    setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    setSelected((p) =>
+      p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
     );
   };
 
-  const toggleIngredient = (id: string) =>
-    setFilterIngredients((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+  const resetStepUI = () => {
+    setShowFilter(false);
+    setShowDiscover(false);
+    setExpanded(false);
+    setFilterIngredients([]);
+  };
 
-  const construire = () => {
+  const goNext = () => {
+    playUi("selector");
+    if (!isLast) {
+      setStepIndex((i) => i + 1);
+      resetStepUI();
+      window.scrollTo({ top: 0 });
+      return;
+    }
     buildWeek(selected);
     playUi("add");
     say(pick(MARIE_WEEK_BUILT, selected.length));
     router.push("/semaine");
+  };
+
+  const goBack = () => {
+    playUi("selector");
+    setStepIndex((i) => Math.max(0, i - 1));
+    resetStepUI();
+    window.scrollTo({ top: 0 });
   };
 
   const renderCard = (r: Recipe) => (
@@ -106,86 +140,199 @@ export default function ComposerPage() {
 
   return (
     <AppShell>
-      <PageHeader
-        title="Choisis tes plats"
-        subtitle="Voici des plats construits à partir de tes goûts. Sélectionne ceux qui te plaisent, et on bâtit ta semaine avec."
-      />
-
-      {/* Filtre par repas */}
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Chip
-          selected={filterType === "tous"}
-          onClick={() => setFilterType("tous")}
-        >
-          Tous
-        </Chip>
-        {MEAL_TYPE_ORDER.map((t) => (
-          <Chip
+      {/* Progression */}
+      <div className="mb-4 flex items-center gap-2">
+        {types.map((t, i) => (
+          <span
             key={t}
-            selected={filterType === t}
-            onClick={() => setFilterType(t)}
-          >
-            <MealIcon type={t} size={18} />
-            {MEAL_TYPE_LABELS[t]}
-          </Chip>
+            className={cn(
+              "h-1.5 flex-1 rounded-full transition-colors",
+              i <= stepIndex ? "bg-sage-500" : "bg-sand",
+            )}
+          />
         ))}
       </div>
 
-      {/* Filtre par aliment */}
-      <IngredientFilter
-        available={availableIngredients}
-        selected={filterIngredients}
-        onToggle={toggleIngredient}
-        onClear={() => setFilterIngredients([])}
-      />
+      {/* En-tête d'étape */}
+      <header className="mb-4 flex items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center">
+          <MealIcon type={type} size={44} />
+        </span>
+        <div>
+          <p className="text-xs uppercase tracking-wide text-ink-faint">
+            Étape {stepIndex + 1} sur {types.length}
+          </p>
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold leading-tight text-ink">
+            Tes {PLURAL[type]}
+          </h1>
+        </div>
+      </header>
 
-      {selected.length === 0 && filterIngredients.length === 0 && (
-        <div className="mb-5">
-          <GentleNote ton="encourageant">
-            Touche les plats qui te font envie 🌿 Pas besoin d&apos;en choisir
-            beaucoup : on complétera le reste de la semaine pour toi.
-          </GentleNote>
+      <p className="mb-3 text-sm leading-relaxed text-ink-soft">
+        {mode === "swipe"
+          ? "Garde ce qui te plaît (cœur), passe le reste (✕) — je remplis la semaine avec."
+          : "Touche ceux qui te plaisent 🌿 je remplirai la semaine avec."}
+      </p>
+
+      {/* Bascule Swiper / Grille */}
+      <div className="mb-4 inline-flex rounded-full border border-line bg-card p-1 text-sm font-medium">
+        <button
+          type="button"
+          onClick={() => setMode("swipe")}
+          className={cn(
+            "rounded-full px-4 py-1.5 transition-colors",
+            mode === "swipe" ? "bg-sage-500 text-white" : "text-ink-soft",
+          )}
+        >
+          🃏 Découvrir
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("grille")}
+          className={cn(
+            "rounded-full px-4 py-1.5 transition-colors",
+            mode === "grille" ? "bg-sage-500 text-white" : "text-ink-soft",
+          )}
+        >
+          ▦ Grille
+        </button>
+      </div>
+
+      {/* Filtre par aliment (repliable) */}
+      {available.length > 0 && (
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => setShowFilter((s) => !s)}
+            className="text-sm font-medium text-sage-700"
+          >
+            {showFilter ? "− Masquer le filtre" : "🔎 Filtrer par aliment"}
+          </button>
+          {showFilter && (
+            <div className="mt-2">
+              <IngredientFilter
+                available={available}
+                selected={filterIngredients}
+                onToggle={(id) =>
+                  setFilterIngredients((p) =>
+                    p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
+                  )
+                }
+                onClear={() => setFilterIngredients([])}
+              />
+            </div>
+          )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {recipes.map(renderCard)}
-      </div>
-
-      {recipes.length === 0 && (
-        <p className="mt-6 text-center text-sm text-ink-soft">
-          Aucun plat avec ce filtre. Essaie un autre aliment 🌿
-        </p>
+      {/* Mode SWIPE : deck à la Animal Crossing */}
+      {mode === "swipe" && (
+        <SwipeDeck
+          key={`${type}-${filterIngredients.join(",")}`}
+          items={deckItems}
+          onDecision={(r, liked) => {
+            if (liked) {
+              playUi("choice");
+              setSelected((p) => (p.includes(r.id) ? p : [...p, r.id]));
+            }
+          }}
+        />
       )}
 
-      {/* Découverte : des recettes hors préférences pour changer */}
-      {discover.length > 0 && (
-        <div className="mt-10">
-          <SectionTitle hint="Pour changer ou découvrir, même hors de tes préférences.">
-            Voir d&apos;autres recettes
-          </SectionTitle>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {discover.map(renderCard)}
+      {/* Mode GRILLE : sélection rapide */}
+      {mode === "grille" &&
+        (pool.length > 0 ? (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visible.map(renderCard)}
+            </div>
+            {!expanded && pool.length > PER_STEP && (
+              <button
+                type="button"
+                onClick={() => setExpanded(true)}
+                className="mt-4 w-full rounded-full border border-line bg-card py-3 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+              >
+                Voir plus de plats ({pool.length - PER_STEP})
+              </button>
+            )}
+            {discover.length > 0 && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowDiscover((s) => !s)}
+                  className="text-sm font-medium text-sage-700"
+                >
+                  {showDiscover
+                    ? "− Masquer les autres recettes"
+                    : "✨ Voir d'autres recettes (découvrir)"}
+                </button>
+                {showDiscover && (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {discover.map(renderCard)}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="rounded-2xl bg-sand/60 p-4 text-sm text-ink-soft">
+            Pas encore d&apos;idée pour ce repas avec tes aliments. Tu peux
+            passer cette étape — je m&apos;en occuperai 🌿
+          </p>
+        ))}
+
+      {/* Mode swipe : nav compacte sous le deck (la barre fixe gênerait les boutons) */}
+      {mode === "swipe" && (
+        <div className="mt-6 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={goBack}
+            className={cn(
+              "rounded-full px-4 py-2 text-sm font-medium text-ink-soft",
+              stepIndex === 0 && "invisible",
+            )}
+          >
+            ← Retour
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            className="rounded-full bg-sage-500 px-5 py-3 text-sm font-bold text-white shadow-[var(--shadow-soft)]"
+          >
+            {isLast
+              ? `Construire ma semaine${selected.length ? ` (${selected.length})` : ""}`
+              : `Continuer${selectedThisStep ? ` (${selectedThisStep})` : ""} →`}
+          </button>
+        </div>
+      )}
+
+      <div className="h-28" />
+
+      {/* Barre d'action fixe (mode grille) */}
+      {mode === "grille" && (
+        <div className="fixed inset-x-0 bottom-[92px] z-10 px-5">
+          <div className="mx-auto flex max-w-2xl items-center gap-2">
+            {stepIndex > 0 && (
+              <Button
+                variant="outline"
+                onClick={goBack}
+                className="bg-card shadow-[var(--shadow-soft)]"
+              >
+                Retour
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={goNext}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-sage-500 px-5 py-4 text-sm font-bold text-white shadow-[var(--shadow-lift)] transition-colors hover:bg-sage-600"
+            >
+              {isLast
+                ? `Construire ma semaine${selected.length ? ` (${selected.length})` : ""}`
+                : `Continuer${selectedThisStep ? ` (${selectedThisStep})` : ""} →`}
+            </button>
           </div>
         </div>
       )}
-
-      <div className="h-24" />
-
-      {/* Barre d'action fixe au-dessus de la navigation */}
-      <div className="fixed inset-x-0 bottom-[68px] z-10 px-5">
-        <div className="mx-auto max-w-2xl">
-          <button
-            type="button"
-            onClick={construire}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-sage-500 px-5 py-4 text-sm font-medium text-white shadow-[var(--shadow-lift)] transition-colors hover:bg-sage-600"
-          >
-            {selected.length > 0
-              ? `Construire ma semaine avec ${selected.length} plat${selected.length > 1 ? "s" : ""}`
-              : "Construire ma semaine pour moi"}
-          </button>
-        </div>
-      </div>
     </AppShell>
   );
 }

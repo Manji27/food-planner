@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { Button, Card, GentleNote, cn } from "@/components/ui";
+import { Button, Card, cn } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { getDish } from "@/lib/engine/dishes";
 import {
@@ -12,14 +12,12 @@ import {
   type MealType,
 } from "@/lib/domain/types";
 import { JOURS_FR, weekDates } from "@/lib/engine/dates";
-import { weekInsight } from "@/lib/engine/insights";
 
 export default function SemainePage() {
   const { ready, prefs, plan, generate, regenerate, toggleLock, removeMeal } =
     useStore();
 
   const dates = useMemo(() => weekDates(), []);
-  const insight = useMemo(() => (plan ? weekInsight(plan) : null), [plan]);
 
   if (!ready) return <AppShell>{null}</AppShell>;
 
@@ -37,60 +35,17 @@ export default function SemainePage() {
         subtitle="Compose tes repas ou laisse l'app t'en proposer. Tu gardes la main sur tout."
       />
 
-      <div className="mb-5 flex flex-col gap-2 sm:flex-row">
-        {hasAnyMeal ? (
-          <Button onClick={() => generate()} className="flex-1">
-            🔁 Régénérer la semaine
-          </Button>
-        ) : (
+      {!hasAnyMeal && (
+        <div className="mb-5 flex flex-col gap-2">
           <Link
             href="/composer"
-            className="inline-flex flex-1 items-center justify-center rounded-full bg-sage-500 px-5 py-3 text-sm font-medium text-white shadow-[var(--shadow-soft)] transition-colors hover:bg-sage-600"
+            className="inline-flex items-center justify-center rounded-full bg-sage-500 px-4 py-3 text-sm font-bold text-white shadow-[var(--shadow-soft)] transition-colors hover:bg-sage-600"
           >
-            🍽️ Choisir mes plats
+            Choisir mes plats
           </Link>
-        )}
-        <Link
-          href="/courses"
-          className={cn(
-            "inline-flex flex-1 items-center justify-center rounded-full bg-sage-50 px-5 py-3 text-sm font-medium text-sage-700 transition-colors hover:bg-sage-100",
-            !hasAnyMeal && "pointer-events-none opacity-40",
-          )}
-        >
-          🛒 Liste de courses
-        </Link>
-      </div>
-
-      {!hasAnyMeal && (
-        <div className="mb-5">
-          <Button
-            variant="soft"
-            onClick={() => generate()}
-            className="w-full"
-          >
+          <Button variant="soft" onClick={() => generate()} className="w-full">
             ✨ Ou laisse l&apos;app me proposer une semaine
           </Button>
-        </div>
-      )}
-
-      {insight && (
-        <div className="mb-6">
-          <GentleNote ton={insight.ton} title={insight.titre}>
-            {insight.message}
-            {insight.suggestions && insight.suggestions.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {insight.suggestions.map((s) => (
-                  <Link
-                    key={s.action}
-                    href="/recettes"
-                    className="rounded-full bg-card/70 px-3 py-1.5 text-xs font-medium text-ink-soft transition-colors hover:text-ink"
-                  >
-                    {s.label} →
-                  </Link>
-                ))}
-              </div>
-            )}
-          </GentleNote>
         </div>
       )}
 
@@ -180,7 +135,13 @@ function SlotRow({
         </Link>
         <div className="flex shrink-0 items-center gap-1">
           <IconBtn label="Verrouiller" active={verrouille} onClick={onLock}>
-            {verrouille ? "🔒" : "🔓"}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/lock.png"
+              alt=""
+              aria-hidden
+              className={cn("h-5 w-5", !verrouille && "opacity-40 grayscale")}
+            />
           </IconBtn>
           {!verrouille && (
             <>
@@ -188,12 +149,19 @@ function SlotRow({
                 href={pickHref}
                 aria-label="Modifier — choisir un autre plat"
                 title="Modifier — choisir un autre plat"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-sm transition-colors hover:bg-sand"
+                className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-sand"
               >
-                ✏️
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/pencil.png" alt="" aria-hidden className="h-5 w-5" />
               </Link>
               <IconBtn label="Autre plat au hasard" onClick={onRegenerate}>
-                🔁
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/icons/regenerate.png"
+                  alt=""
+                  aria-hidden
+                  className="h-5 w-5"
+                />
               </IconBtn>
             </>
           )}

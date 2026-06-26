@@ -54,7 +54,7 @@ export default function HomePage() {
               : "On construit une semaine de repas qui te ressemble — variée, rassasiante, et sans prise de tête."}
           </p>
         </div>
-        {prefs.onboardingFait && <MarieMascot size={86} className="-mt-1" />}
+        <MarieMascot size={86} className="-mt-1" />
       </header>
 
       {!prefs.onboardingFait ? (

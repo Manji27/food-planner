@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { Card, GentleNote, LinkButton, cn } from "@/components/ui";
+import { Card, LinkButton, cn } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { INGREDIENT_BY_ID } from "@/lib/content/ingredients";
 import { CategoryIcon } from "@/components/FoodIcon";
@@ -36,12 +36,22 @@ export default function CoursesPage() {
           title="Liste de courses"
           subtitle="Elle se construit toute seule à partir de ta semaine."
         />
-        <GentleNote ton="encourageant" title="Ta liste est encore vide">
-          Compose d&apos;abord ta semaine, et tous les ingrédients
-          apparaîtront ici, rangés par rayon.
-        </GentleNote>
-        <div className="mt-4">
-          <LinkButton href="/semaine" className="w-full">
+        <div className="mt-6 flex flex-col items-center text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/cart.png"
+            alt=""
+            aria-hidden
+            className="h-32 w-32 drop-shadow-[0_4px_6px_rgba(107,86,64,0.15)]"
+          />
+          <h2 className="mt-3 font-[family-name:var(--font-display)] text-xl text-ink">
+            Ta liste est encore vide
+          </h2>
+          <p className="mt-1 max-w-xs text-sm leading-relaxed text-ink-soft">
+            Compose d&apos;abord ta semaine, et tous les ingrédients
+            apparaîtront ici, rangés par rayon.
+          </p>
+          <LinkButton href="/semaine" className="mt-5">
             Aller à ma semaine
           </LinkButton>
         </div>
