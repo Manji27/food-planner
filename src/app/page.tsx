@@ -1,65 +1,155 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect } from "react";
+import Link from "next/link";
+import { AppShell } from "@/components/AppShell";
+import { Card, LinkButton, SectionTitle } from "@/components/ui";
+import { MarieMascot } from "@/components/MarieMascot";
+import { useStore } from "@/lib/store";
+import { useMarie } from "@/lib/marie/MarieProvider";
+import { MARIE_WELCOME } from "@/lib/marie/messages";
+import { MEAL_TYPE_LABELS, MEAL_TYPE_ORDER, type MealType } from "@/lib/domain/types";
+import { getDish } from "@/lib/engine/dishes";
+import { JOURS_FR, toIsoDate, weekDates } from "@/lib/engine/dates";
+
+let greeted = false;
+
+export default function HomePage() {
+  const { ready, prefs, plan } = useStore();
+  const { say } = useMarie();
+
+  // Marie accueille une fois par session, quand l'app est prête.
+  useEffect(() => {
+    if (ready && prefs.onboardingFait && !greeted) {
+      greeted = true;
+      const t = setTimeout(() => say(MARIE_WELCOME), 700);
+      return () => clearTimeout(t);
+    }
+  }, [ready, prefs.onboardingFait, say]);
+
+  if (!ready) return <AppShell>{null}</AppShell>;
+
+  const dates = weekDates();
+  const today = toIsoDate(new Date());
+  const types = prefs.repasAPlanifier.length
+    ? prefs.repasAPlanifier
+    : MEAL_TYPE_ORDER;
+
+  const plannedCount = plan
+    ? plan.jours.reduce((n, j) => n + Object.keys(j.repas).length, 0)
+    : 0;
+  const hasWeek = plannedCount > 0;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <AppShell>
+      <header className="mb-6 flex items-start justify-between gap-3 animate-fade-up">
+        <div className="min-w-0">
+          <p className="text-sm text-ink-soft">Mon assiette</p>
+          <h1 className="mt-1 font-[family-name:var(--font-display)] text-[32px] font-extrabold leading-tight text-ink">
+            Bonjour 🌿
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
+            {hasWeek
+              ? "Voici ta semaine. Tout est là, tu peux la modifier quand tu veux."
+              : "On construit une semaine de repas qui te ressemble — variée, rassasiante, et sans prise de tête."}
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        {prefs.onboardingFait && <MarieMascot size={86} className="-mt-1" />}
+      </header>
+
+      {!prefs.onboardingFait ? (
+        <Card className="animate-fade-up p-6">
+          <SectionTitle hint="Quelques aliments que tu aimes, et c'est parti. 2 minutes, pas plus.">
+            Commençons en douceur
+          </SectionTitle>
+          <LinkButton href="/onboarding" className="mt-2 w-full">
+            Choisir mes aliments préférés
+          </LinkButton>
+        </Card>
+      ) : !hasWeek ? (
+        <Card className="animate-fade-up p-6">
+          <SectionTitle hint="Choisis tes plats et on remplit ta semaine.">
+            Ta semaine est encore vide
+          </SectionTitle>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <LinkButton href="/composer" className="flex-1">
+              Choisir mes plats
+            </LinkButton>
+            <LinkButton href="/recettes" variant="soft" className="flex-1">
+              Parcourir les recettes
+            </LinkButton>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <div className="mb-5 flex flex-col gap-2 sm:flex-row animate-fade-up">
+            <LinkButton href="/semaine" className="flex-1">
+              Modifier ma semaine
+            </LinkButton>
+            <LinkButton href="/courses" variant="soft" className="flex-1">
+              🛒 Liste de courses
+            </LinkButton>
+          </div>
+
+          <div className="space-y-5 animate-fade-up">
+            {dates.map((date, i) => {
+              const day = plan?.jours.find((j) => j.date === date);
+              const isToday = date === today;
+              return (
+                <section key={date}>
+                  <h2
+                    className={`mb-2 px-1 font-[family-name:var(--font-display)] text-lg ${
+                      isToday ? "text-sage-700" : "text-ink"
+                    }`}
+                  >
+                    {JOURS_FR[i]}
+                    {isToday && (
+                      <span className="ml-2 align-middle text-xs font-sans text-sage-600">
+                        aujourd&apos;hui
+                      </span>
+                    )}
+                  </h2>
+                  <Card className="divide-y divide-line p-0">
+                    {types.map((type) => {
+                      const meal = day?.repas[type as MealType];
+                      const recipe = meal ? getDish(meal.recipeId) : undefined;
+                      return (
+                        <Link
+                          key={type}
+                          href={
+                            recipe
+                              ? `/recettes/${recipe.id}`
+                              : `/recettes?slot=${date}|${type}`
+                          }
+                          className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sand/40"
+                        >
+                          <span className="w-24 shrink-0 text-[11px] uppercase tracking-wide text-ink-faint">
+                            {MEAL_TYPE_LABELS[type as MealType]}
+                          </span>
+                          {recipe ? (
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium text-ink">
+                                {recipe.nom}
+                              </span>
+                              <span className="text-xs text-ink-soft">
+                                ⏱ {recipe.tempsPrepMin} min
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="flex-1 text-sm text-ink-faint">
+                              + Ajouter
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </Card>
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </AppShell>
   );
 }

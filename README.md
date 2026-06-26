@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mon assiette 🌿
 
-## Getting Started
+Une application web personnelle pour construire des semaines de repas **variées,
+rassasiantes et sereines** — sans logique de régime, sans culpabilité.
 
-First, run the development server:
+Principe directeur : _« On construit une habitude qui tient, pas une semaine
+parfaite. »_
+
+## Le concept
+
+1. **Tu choisis tes aliments préférés**, catégorie par catégorie (glucides,
+   protéines, légumes, lipides, petits plaisirs).
+2. **L'app te propose des recettes** construites autour de tes goûts.
+3. **Tu composes ta semaine** (petit-déjeuner, déjeuner, dîner) — à la main ou
+   en laissant l'app remplir pour toi.
+4. **La liste de courses** se génère toute seule, rangée par rayon.
+
+## Démarrer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # build de production
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Aucune configuration, aucun compte : **tout est stocké en local** dans le
+navigateur (localStorage).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Architecture
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Pensée pour évoluer (Supabase, comptes, mobile) sans réécriture :
 
-## Learn More
+```
+src/
+  app/                écrans (App Router)
+    page.tsx          Accueil
+    onboarding/       Choix des aliments préférés
+    semaine/          Ma semaine (cœur de l'app)
+    recettes/         Parcourir + fiche détaillée + mode sélection
+    courses/          Liste de courses auto
+    profil/           Modifier ses goûts, réinitialiser
+  components/         UI (cartes, boutons, shell, carte recette)
+  lib/
+    domain/types.ts   modèle de données
+    content/          aliments, recettes, messages rassurants
+    data/repository   accès stockage (localStorage, isolé)
+    engine/           logique pure : génération, variété, courses, constats
+    store.tsx         état React (contexte)
+```
 
-To learn more about Next.js, take a look at the following resources:
+Toute la logique métier (`lib/engine`) est en **fonctions pures** et l'accès aux
+données passe uniquement par `lib/data/repository` → pour brancher Supabase plus
+tard, il suffit d'en réimplémenter les fonctions.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Principes de design (non négociables)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Jamais de calories chiffrées, jamais de rouge « erreur », jamais d'aliments
+  « bons / mauvais ».
+- La satiété s'exprime en mots (« bien calant »), pas en score coloré.
+- Le repas plaisir fait **partie** du plan, pas l'exception.
+- Détection douce des semaines trop légères : on observe et on propose
+  d'enrichir, jamais on n'alerte.
+- Aucun conseil médical (un message bienveillant le rappelle).
 
-## Deploy on Vercel
+## Pistes pour la suite (post-MVP)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Mode « frigo » et mode « je ne sais pas quoi manger »
+- Mode « journée difficile »
+- Bilan hebdomadaire doux
+- Apprentissage plus fin à partir des retours
+- Supabase + comptes + PWA installable / version mobile

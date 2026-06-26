@@ -1,0 +1,30 @@
+{
+  "name": "Mon assiette",
+  "short_name": "Mon assiette",
+  "description": "Construis des semaines de repas variées, rassasiantes et sereines.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7efd9",
+  "theme_color": "#f7efd9",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/icons/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,26 +1,210 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============================================================
+   Mon assiette — thème « Île » (inspiré d'Animal Crossing)
+   Crème papier, formes arrondies, pastels, vert Nook + ambre,
+   texte brun chaud, bordures pointillées, mouvement rebondi.
+   Palette validée WCAG AA (voir THEME-ACNH du projet body-scale).
+   ============================================================ */
+
+@theme {
+  /* Fonds & surfaces */
+  --color-cream: #f7efd9; /* fond appli — crème papier */
+  --color-sand: #efe2c2; /* beige sable doux (pills/headers/fills) */
+  --color-card: #fffdf4; /* ivoire quasi-blanc */
+  --color-line: #e6d9b6; /* sable (souvent en pointillés) */
+
+  /* Texte — brun chaud, jamais noir */
+  --color-ink: #6b5640;
+  --color-ink-soft: #7a6a4a;
+  --color-ink-faint: #a1906e;
+
+  /* Vert Nook (accent principal) */
+  --color-sage-50: #e6f0e9;
+  --color-sage-100: #cde6da;
+  --color-sage-300: #8fc3ac;
+  --color-sage-500: #15805c;
+  --color-sage-600: #0f7351;
+  --color-sage-700: #0c5c42;
+
+  /* Ambre / beurre (sélection, mise en avant) */
+  --color-clay-100: #f7e7b6;
+  --color-clay-300: #e8c977;
+  --color-clay-500: #b0790c;
+  --color-clay-600: #9a6308;
+
+  /* Pastels décoratifs (badges, notes douces) */
+  --color-honey-100: #f4e6a8; /* beurre */
+  --color-honey-300: #f3d68a;
+  --color-honey-500: #d9a93a;
+
+  --font-display: var(--font-baloo), ui-rounded, "SF Pro Rounded", system-ui,
+    sans-serif;
+  --font-sans: var(--font-nunito), ui-rounded, "Segoe UI", system-ui,
+    sans-serif;
+
+  --radius-card: 1.5rem; /* 24px */
+
+  /* Ombres basses et chaudes — effet « posé sur la table » */
+  --shadow-soft: 0 1px 2px rgba(107, 86, 64, 0.06),
+    0 8px 20px rgba(107, 86, 64, 0.1);
+  --shadow-lift: 0 2px 6px rgba(107, 86, 64, 0.08),
+    0 16px 36px rgba(107, 86, 64, 0.16);
+
+  /* Easing rebondi signature ACNH */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 600; /* Nunito un peu appuyé = look ACNH */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Focus doux et chaleureux */
+:focus-visible {
+  outline: 2px solid var(--color-sage-500);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sand) transparent;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.4s var(--ease-bounce) both;
+}
+
+/* Petit rebond au tap sur les éléments interactifs marqués .bouncy */
+.bouncy {
+  transition: transform 0.14s var(--ease-bounce);
+}
+.bouncy:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .bouncy {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ---- Boîte de dialogue « Marie » (façon Animal Crossing) ---- */
+.dialogue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(18px);
+  width: min(520px, calc(100vw - 26px));
+  min-height: 118px;
+  color: #6b5640;
+  padding: 26px 34px 30px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.42;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.22s,
+    transform 0.22s var(--ease-bounce);
+  z-index: 40;
+}
+.dlg-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  filter: drop-shadow(0 9px 15px rgba(107, 86, 64, 0.26));
+}
+.dlg-bg path {
+  fill: #fbf5e0;
+  stroke: #ecdcae;
+  stroke-width: 3;
+}
+.dialogue.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dlg-name {
+  position: absolute;
+  top: -14px;
+  left: 24px;
+  background: #15805c;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  box-shadow: 0 3px 0 rgba(12, 92, 66, 0.3);
+}
+.dlg-text {
+  margin: 4px 0 0;
+  min-height: 2.8em;
+}
+.dlg-arrow {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #b0790c;
+  font-size: 13px;
+  opacity: 0;
+}
+.dialogue.done .dlg-arrow {
+  opacity: 1;
+  animation: dlgbob 0.8s infinite;
+}
+/* Variante « inline » : intégrée dans la page (parcours), pas flottante */
+.dialogue.dlg-inline {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 1;
+  margin: 0;
+}
+.dialogue.dlg-inline.show {
+  transform: none;
+}
+@keyframes dlgbob {
+  50% {
+    transform: translateX(-50%) translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogue.done .dlg-arrow {
+    animation: none;
+  }
 }
